@@ -27,10 +27,12 @@ export default function Pagos() {
   const [checkoutCotizacion, setCheckoutCotizacion] = useState(null);
   const [receiptPago, setReceiptPago] = useState(null);
 
-  const loadData = () => {
-    checkExpiredCotizaciones(); // Auto-expire quotes if necessary
-    setCotizaciones(getCotizacionesByPaciente(user.id));
-    setPagos(getPagosByPaciente(user.id));
+  const loadData = async () => {
+    await checkExpiredCotizaciones(); // Auto-expire quotes if necessary
+    const cots = await getCotizacionesByPaciente(user.id) || [];
+    setCotizaciones(cots);
+    const pgs = await getPagosByPaciente(user.id) || [];
+    setPagos(pgs);
   };
 
   useEffect(() => {

@@ -22,17 +22,24 @@ export default function Dashboard() {
   const [chartData, setChartData] = useState([]);
 
   useEffect(() => {
-    const plan = getPlanActivo(user.id);
-    setPlanActivo(plan);
-    setCumplimiento(getCumplimientoSemanal(user.id));
-    setQuotesCount(getCotizacionesByPaciente(user.id).filter(c => c.estado === 'Pendiente').length);
-    
-    const historial = getPesoHistorial(user.id);
-    const data = historial.map(h => ({
-      fecha: new Date(h.fecha).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
-      peso: h.peso
-    }));
-    setChartData(data);
+    async function loadData() {
+      const plan = await getPlanActivo(user.id);
+      setPlanActivo(plan);
+      
+      const compl = await getCumplimientoSemanal(user.id);
+      setCumplimiento(compl || { completed: 0, total: 0, percent: 0 });
+      
+      const cotizaciones = await getCotizacionesByPaciente(user.id) || [];
+      setQuotesCount(cotizaciones.filter(c => c.estado === 'Pendiente').length);
+      
+      const historial = await getPesoHistorial(user.id) || [];
+      const data = historial.map(h => ({
+        fecha: new Date(h.fecha).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+        peso: h.peso
+      }));
+      setChartData(data);
+    }
+    loadData();
   }, [user.id]);
 
   return (

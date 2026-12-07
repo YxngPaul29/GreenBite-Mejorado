@@ -31,26 +31,29 @@ export default function MisDietas() {
   const [cumplimientoData, setCumplimientoData] = useState({});
 
   useEffect(() => {
-    // Select current day based on actual day of week
-    const currentDayIndex = new Date().getDay(); // 0 is Sunday, 1 is Monday...
-    const mapDays = [6, 0, 1, 2, 3, 4, 5]; // Map to our DIAS array (Mon=0, Sun=6)
-    setActiveDay(DIAS[mapDays[currentDayIndex]]);
+    async function loadData() {
+      // Select current day based on actual day of week
+      const currentDayIndex = new Date().getDay(); // 0 is Sunday, 1 is Monday...
+      const mapDays = [6, 0, 1, 2, 3, 4, 5]; // Map to our DIAS array (Mon=0, Sun=6)
+      setActiveDay(DIAS[mapDays[currentDayIndex]]);
 
-    const active = getPlanActivo(user.id);
-    setPlan(active);
+      const active = await getPlanActivo(user.id);
+      setPlan(active);
 
-    if (active && active.plantillaId) {
-      setPlantilla(getPlantillaById(active.plantillaId));
+      if (active && active.plantillaId) {
+        setPlantilla(await getPlantillaById(active.plantillaId));
+      }
+      
+      setCumplimientoData(await getCumplimiento(user.id) || {});
     }
-    
-    setCumplimientoData(getCumplimiento(user.id) || {});
+    loadData();
   }, [user.id]);
 
-  const toggleMealComplete = (comidaId) => {
+  const toggleMealComplete = async (comidaId) => {
     const isCompleted = isMealCompleted(activeDay, comidaId);
-    setCumplimiento(user.id, activeDay, comidaId, !isCompleted);
+    await setCumplimiento(user.id, activeDay, comidaId, !isCompleted);
     // Refresh local state
-    setCumplimientoData(getCumplimiento(user.id) || {});
+    setCumplimientoData(await getCumplimiento(user.id) || {});
   };
 
   const isMealCompleted = (dia, comidaId) => {
