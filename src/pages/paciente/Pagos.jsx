@@ -40,10 +40,10 @@ export default function Pagos() {
     // eslint-disable-next-line
   }, [user.id]);
 
-  const handlePaymentSuccess = (paymentResult) => {
+  const handlePaymentSuccess = async (paymentResult) => {
     try {
       // 1. Create payment record
-      const nuevoPago = createPago({
+      const nuevoPago = await createPago({
         cotizacionId: checkoutCotizacion.id,
         pacienteId: user.id,
         planNombre: checkoutCotizacion.planNombre,
@@ -54,12 +54,12 @@ export default function Pagos() {
       });
 
       // 2. Update quote status
-      updateCotizacion(checkoutCotizacion.id, { estado: 'Pagada' });
+      await updateCotizacion(checkoutCotizacion.id, { estado: 'Pagada' });
 
       // 3. UI Updates
       setCheckoutCotizacion(null);
       addToast('¡Pago procesado exitosamente!', 'success');
-      loadData();
+      await loadData();
       
       // 4. Show receipt
       setReceiptPago(nuevoPago);

@@ -26,20 +26,26 @@ export default function Pacientes() {
   const initialForm = { nombre: '', email: '', edad: '', sexo: 'M', peso: '', altura: '', objetivo: 'sana', nivelActividad: 'sedentario' };
   const [formData, setFormData] = useState(initialForm);
 
-  const loadData = () => {
-    // Add active plan to each patient object for table display
-    const data = getPacientes().map(p => ({
-      ...p,
-      planActivo: getPlanActivo(p.id)
-    }));
-    setPacientes(data);
+  const loadData = async () => {
+    try {
+      const lista = await getPacientes();
+      // Add active plan to each patient object for table display
+      const data = await Promise.all(lista.map(async p => ({
+        ...p,
+        planActivo: await getPlanActivo(p.id)
+      })));
+      setPacientes(data);
+    } catch (err) {
+      addToast('Error al cargar pacientes: ' + err.message, 'error');
+    }
   };
 
   useEffect(() => { loadData(); }, []);
 
-  const filteredPacientes = pacientes.filter(p => 
-    p.nombre.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    p.email.toLowerCase().includes(searchTerm.toLowerCase())
+  const term = searchTerm.toLowerCase();
+  const filteredPacientes = pacientes.filter(p =>
+    (p.nombre || '').toLowerCase().includes(term) ||
+    (p.email || '').toLowerCase().includes(term)
   );
 
   const handleChange = (e) => {
@@ -63,31 +69,36 @@ export default function Pacientes() {
     setIsModalOpen(true);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     try {
       if (editingId) {
-        updatePaciente(editingId, formData);
+        await updatePaciente(editingId, formData);
         addToast('Paciente actualizado exitosamente.', 'success');
         setIsModalOpen(false);
       } else {
-        const result = createPacienteByAdmin(formData);
+        const result = await createPacienteByAdmin(formData);
         setTempPassword(result.tempPassword);
         addToast('Paciente creado exitosamente.', 'success');
         // Do not close modal automatically so they can see the password
       }
-      loadData();
+      await loadData();
     } catch (err) {
       addToast(err.message, 'error');
     }
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!deletingId) return;
-    deletePaciente(deletingId);
-    addToast('Paciente eliminado.', 'success');
-    setDeletingId(null);
-    loadData();
+    try {
+      await deletePaciente(deletingId);
+      addToast('Paciente eliminado.', 'success');
+    } catch (err) {
+      addToast(err.message, 'error');
+    } finally {
+      setDeletingId(null);
+      await loadData();
+    }
   };
 
   return (

@@ -16,9 +16,10 @@ export default function Topbar({ title }) {
   
   const isPaciente = user?.rol === 'paciente';
   
-  const loadNotifications = () => {
+  const loadNotifications = async () => {
     if (isPaciente) {
-      setNotifications(getNotificacionesByPaciente(user.id));
+      const data = await getNotificacionesByPaciente(user.id);
+      setNotifications(data || []);
     }
   };
 
@@ -44,15 +45,15 @@ export default function Topbar({ title }) {
     return name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
   };
 
-  const handleMarkRead = (e, id) => {
+  const handleMarkRead = async (e, id) => {
     e.stopPropagation();
-    markNotificationRead(id);
-    loadNotifications();
+    await markNotificationRead(id);
+    await loadNotifications();
   };
 
-  const handleMarkAllRead = () => {
-    markAllNotificationsRead(user.id);
-    loadNotifications();
+  const handleMarkAllRead = async () => {
+    await markAllNotificationsRead(user.id);
+    await loadNotifications();
     setShowNotifications(false);
   };
 

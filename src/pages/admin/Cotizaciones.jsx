@@ -5,7 +5,7 @@ import EmptyState from '../../components/EmptyState';
 import Button from '../../components/Button';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import { useToast } from '../../components/Toast';
-import { getCotizaciones, getPagos, updateCotizacion, getPacienteById, checkExpiredCotizaciones } from '../../lib/storage';
+import { getCotizaciones, getPagos, updateCotizacion, getPacientes, checkExpiredCotizaciones } from '../../lib/storage';
 
 export default function Cotizaciones() {
   const { addToast } = useToast();
@@ -17,33 +17,31 @@ export default function Cotizaciones() {
   // Canceling a quote
   const [cancelingId, setCancelingId] = useState(null);
 
-  const loadData = () => {
-    checkExpiredCotizaciones();
-    
-    // Map patient names
-    const allCots = getCotizaciones().map(c => {
-      const p = getPacienteById(c.pacienteId);
-      return { ...c, pacienteNombre: p ? p.nombre : 'Desconocido' };
-    });
-    setCotizaciones(allCots);
+  const loadData = async () => {
+    try {
+      await checkExpiredCotizaciones();
 
-    const allPagos = getPagos().map(p => {
-      const pac = getPacienteById(p.pacienteId);
-      return { ...p, pacienteNombre: pac ? pac.nombre : 'Desconocido' };
-    });
-    setPagos(allPagos);
+      const [cots, pags, pacs] = await Promise.all([getCotizaciones(), getPagos(), getPacientes()]);
+      // Map patient names (one query for all patients instead of one per row)
+      const nombres = new Map((pacs || []).map(p => [p.id, p.nombre]));
+
+      setCotizaciones((cots || []).map(c => ({ ...c, pacienteNombre: nombres.get(c.pacienteId) || 'Desconocido' })));
+      setPagos((pags || []).map(p => ({ ...p, pacienteNombre: nombres.get(p.pacienteId) || 'Desconocido' })));
+    } catch (err) {
+      addToast('Error al cargar datos: ' + err.message, 'error');
+    }
   };
 
   useEffect(() => {
     loadData();
   }, []);
 
-  const handleCancelQuote = () => {
+  const handleCancelQuote = async () => {
     if (!cancelingId) return;
     try {
-      updateCotizacion(cancelingId, { estado: 'Cancelada' });
+      await updateCotizacion(cancelingId, { estado: 'Cancelada' });
       addToast('Cotización cancelada exitosamente.', 'success');
-      loadData();
+      await loadData();
     } catch (err) {
       addToast(err.message, 'error');
     } finally {

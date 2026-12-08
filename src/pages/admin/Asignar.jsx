@@ -26,8 +26,11 @@ export default function Asignar() {
   const [semana, setSemana] = useState({});
 
   useEffect(() => {
-    setPacientes(getPacientes().filter(p => p.estado === 'Activo'));
-    setPlantillas(getPlantillas());
+    (async () => {
+      const [pacs, plants] = await Promise.all([getPacientes(), getPlantillas()]);
+      setPacientes((pacs || []).filter(p => p.estado === 'Activo'));
+      setPlantillas(plants || []);
+    })();
 
     // Init empty week
     const initWeek = {};
@@ -59,7 +62,7 @@ export default function Asignar() {
     addToast('Plantilla aplicada. Macros y nombre actualizados.', 'info');
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!selectedPacienteId) {
       addToast('Debes seleccionar un paciente.', 'error');
       return;
@@ -77,7 +80,7 @@ export default function Asignar() {
     }
 
     try {
-      createPlan({
+      await createPlan({
         pacienteId: selectedPacienteId,
         nombre: planNombre,
         plantillaId: selectedPlantillaId || null,
