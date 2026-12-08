@@ -15,8 +15,10 @@ export default function Catalogo() {
 
   useEffect(() => {
     // Load active plans only
-    const all = getPlantillas().filter(p => p.estado === 'activo');
-    setPlantillas(all);
+    (async () => {
+      const all = (await getPlantillas() || []).filter(p => p.estado === 'activo');
+      setPlantillas(all);
+    })();
   }, []);
 
   const filteredPlans = plantillas.filter(p => {

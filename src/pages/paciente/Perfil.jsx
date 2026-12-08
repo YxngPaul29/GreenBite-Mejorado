@@ -86,7 +86,7 @@ export default function Perfil() {
     if (res.success) {
       // If weight changed, add to history
       if (parseFloat(formData.peso) !== parseFloat(user.peso)) {
-        addPesoHistorial(user.id, formData.peso);
+        await addPesoHistorial(user.id, formData.peso);
       }
       addToast('Perfil actualizado correctamente', 'success');
     } else {

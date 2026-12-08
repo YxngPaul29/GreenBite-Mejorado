@@ -112,7 +112,14 @@ export async function updatePaciente(id, dataObj) {
 }
 
 export async function deletePaciente(id) {
-  await supabase.from('pacientes').delete().eq('id', id);
+  const { error } = await supabase.from('pacientes').delete().eq('id', id);
+  if (error) {
+    // 23503 = foreign_key_violation (patient has planes/cotizaciones/pagos/etc.)
+    if (error.code === '23503') {
+      throw new Error('No se puede eliminar: el paciente tiene planes, cotizaciones o pagos asociados.');
+    }
+    throw new Error('Error al eliminar el paciente: ' + error.message);
+  }
 }
 
 export async function changePassword(id, currentPass, newPass) {
@@ -175,7 +182,14 @@ export async function updatePlantilla(id, dataObj) {
 }
 
 export async function deletePlantilla(id) {
-  await supabase.from('plantillas').delete().eq('id', id);
+  const { error } = await supabase.from('plantillas').delete().eq('id', id);
+  if (error) {
+    // 23503 = foreign_key_violation (template is referenced by planes/cotizaciones)
+    if (error.code === '23503') {
+      throw new Error('No se puede eliminar: la plantilla está en uso por planes o cotizaciones. Puedes desactivarla en su lugar.');
+    }
+    throw new Error('Error al eliminar la plantilla: ' + error.message);
+  }
 }
 
 /* ============================================================

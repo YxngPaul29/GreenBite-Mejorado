@@ -6,9 +6,8 @@ import EmptyState from '../../components/EmptyState';
 import Button from '../../components/Button';
 import { useAuth } from '../../lib/AuthContext';
 import { 
-  getPlanActivo, 
-  getCumplimientoDiario, 
-  setCumplimiento, 
+  getPlanActivo,
+  setCumplimiento,
   getCumplimiento,
   getPlantillaById
 } from '../../lib/storage';
@@ -61,8 +60,13 @@ export default function MisDietas() {
     return !!cumplimientoData[dia][comidaId];
   };
 
-  // Calculate day progress
-  const dayProgress = getCumplimientoDiario(user.id, activeDay);
+  // Calculate day progress from already-loaded data (no extra query, stays in sync after toggling)
+  const completedToday = COMIDAS.filter(c => isMealCompleted(activeDay, c.id)).length;
+  const dayProgress = {
+    completed: completedToday,
+    total: COMIDAS.length,
+    percent: Math.round((completedToday / COMIDAS.length) * 100),
+  };
 
   if (!plan) {
     return (

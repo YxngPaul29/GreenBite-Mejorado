@@ -20,13 +20,15 @@ export default function CatalogoPaciente() {
   const [filter, setFilter] = useState('todos');
 
   useEffect(() => {
-    const all = getPlantillas().filter(p => p.estado === 'activo');
-    setPlantillas(all);
+    (async () => {
+      const all = (await getPlantillas() || []).filter(p => p.estado === 'activo');
+      setPlantillas(all);
 
-    if (stateSelectedId) {
-      const p = all.find(x => x.id === stateSelectedId);
-      if (p) setSelectedPlan(p);
-    }
+      if (stateSelectedId) {
+        const p = all.find(x => x.id === stateSelectedId);
+        if (p) setSelectedPlan(p);
+      }
+    })();
   }, [stateSelectedId]);
 
   const filteredPlans = plantillas.filter(p => {
@@ -34,9 +36,9 @@ export default function CatalogoPaciente() {
     return p.objetivo === filter;
   });
 
-  const handleSolicitar = (plan) => {
+  const handleSolicitar = async (plan) => {
     try {
-      createCotizacion({
+      await createCotizacion({
         pacienteId: user.id,
         plantillaId: plan.id,
         planNombre: plan.nombre,
