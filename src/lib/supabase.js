@@ -1,6 +1,10 @@
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = 'https://dsntqpupixcnsdontexe.supabase.co';
-const supabaseKey = 'sb_publishable_rE0_bZvxx7HdI0jPhQSHXg_4SRtJ_nB';
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+
+if (!supabaseUrl || !supabaseKey) {
+  throw new Error('Configura VITE_SUPABASE_URL y VITE_SUPABASE_PUBLISHABLE_KEY.');
+}
 
 export const supabase = createClient(supabaseUrl, supabaseKey);

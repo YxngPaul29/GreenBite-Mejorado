@@ -68,16 +68,19 @@ export default function CheckoutModal({ isOpen, onClose, cotizacion, onPaymentSu
       monto: cotizacion.precio
     });
 
-    setLoading(false);
-
     if (response.aprobado) {
-      onPaymentSuccess({
-        numero: formData.numero,
-        referencia: response.referencia
-      });
+      try {
+        await onPaymentSuccess({
+          numero: formData.numero,
+          referencia: response.referencia
+        });
+      } catch (err) {
+        setError(err.message);
+      }
     } else {
       setError(response.mensaje);
     }
+    setLoading(false);
   };
 
   return (

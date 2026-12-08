@@ -22,3 +22,21 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Entorno virtual de Python
+tests_automatizados/venv/
+
+# Archivos temporales
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Configuración local
+.env
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/

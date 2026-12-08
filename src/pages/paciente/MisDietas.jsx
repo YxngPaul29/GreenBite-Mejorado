@@ -5,9 +5,9 @@ import Topbar from '../../components/Topbar';
 import EmptyState from '../../components/EmptyState';
 import Button from '../../components/Button';
 import { useAuth } from '../../lib/AuthContext';
+import { useToast } from '../../components/Toast';
 import { 
   getPlanActivo, 
-  getCumplimientoDiario, 
   setCumplimiento, 
   getCumplimiento,
   getPlantillaById
@@ -24,11 +24,14 @@ const COMIDAS = [
 
 export default function MisDietas() {
   const { user } = useAuth();
+  const { addToast } = useToast();
   
   const [plan, setPlan] = useState(null);
   const [plantilla, setPlantilla] = useState(null);
   const [activeDay, setActiveDay] = useState('');
   const [cumplimientoData, setCumplimientoData] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     // Select current day based on actual day of week
@@ -36,21 +39,32 @@ export default function MisDietas() {
     const mapDays = [6, 0, 1, 2, 3, 4, 5]; // Map to our DIAS array (Mon=0, Sun=6)
     setActiveDay(DIAS[mapDays[currentDayIndex]]);
 
-    const active = getPlanActivo(user.id);
-    setPlan(active);
-
-    if (active && active.plantillaId) {
-      setPlantilla(getPlantillaById(active.plantillaId));
+    let mounted = true;
+    async function loadData() {
+      const [active, marks] = await Promise.all([getPlanActivo(user.id), getCumplimiento(user.id)]);
+      const template = active?.plantillaId ? await getPlantillaById(active.plantillaId) : null;
+      if (!mounted) return;
+      setPlan(active);
+      setPlantilla(template);
+      setCumplimientoData(marks);
+      setLoading(false);
     }
-    
-    setCumplimientoData(getCumplimiento(user.id) || {});
+    loadData();
+    return () => { mounted = false; };
   }, [user.id]);
 
-  const toggleMealComplete = (comidaId) => {
+  const toggleMealComplete = async (comidaId) => {
+    if (saving) return;
+    setSaving(true);
     const isCompleted = isMealCompleted(activeDay, comidaId);
-    setCumplimiento(user.id, activeDay, comidaId, !isCompleted);
-    // Refresh local state
-    setCumplimientoData(getCumplimiento(user.id) || {});
+    try {
+      await setCumplimiento(user.id, activeDay, comidaId, !isCompleted);
+      setCumplimientoData(await getCumplimiento(user.id));
+    } catch (error) {
+      addToast(error.message, 'error');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const isMealCompleted = (dia, comidaId) => {
@@ -59,7 +73,10 @@ export default function MisDietas() {
   };
 
   // Calculate day progress
-  const dayProgress = getCumplimientoDiario(user.id, activeDay);
+  const completed = Object.values(cumplimientoData[activeDay] || {}).filter(Boolean).length;
+  const dayProgress = { completed, total: 5, percent: Math.round(completed / 5 * 100) };
+
+  if (loading) return null;
 
   if (!plan) {
     return (
@@ -175,6 +192,7 @@ export default function MisDietas() {
                   {/* Checkbox button */}
                   <button 
                     onClick={() => toggleMealComplete(comida.id)}
+                    disabled={saving}
                     style={{
                       width: '32px', height: '32px',
                       borderRadius: '50%',

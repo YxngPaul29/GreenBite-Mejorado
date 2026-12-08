@@ -10,8 +10,7 @@ import { useToast } from '../../components/Toast';
 import { 
   getCotizacionesByPaciente, 
   getPagosByPaciente, 
-  createPago, 
-  updateCotizacion,
+  pagarCotizacion,
   checkExpiredCotizaciones
 } from '../../lib/storage';
 
@@ -27,44 +26,36 @@ export default function Pagos() {
   const [checkoutCotizacion, setCheckoutCotizacion] = useState(null);
   const [receiptPago, setReceiptPago] = useState(null);
 
-  const loadData = () => {
-    checkExpiredCotizaciones(); // Auto-expire quotes if necessary
-    setCotizaciones(getCotizacionesByPaciente(user.id));
-    setPagos(getPagosByPaciente(user.id));
+  const loadData = async () => {
+    await checkExpiredCotizaciones();
+    const [quotes, payments] = await Promise.all([
+      getCotizacionesByPaciente(user.id), getPagosByPaciente(user.id)
+    ]);
+    setCotizaciones(quotes);
+    setPagos(payments);
   };
 
   useEffect(() => {
-    loadData();
+    loadData().catch(err => addToast(err.message, 'error'));
     // eslint-disable-next-line
   }, [user.id]);
 
-  const handlePaymentSuccess = (paymentResult) => {
+  const handlePaymentSuccess = async (paymentResult) => {
+    let nuevoPago;
     try {
-      // 1. Create payment record
-      const nuevoPago = createPago({
-        cotizacionId: checkoutCotizacion.id,
-        pacienteId: user.id,
-        planNombre: checkoutCotizacion.planNombre,
-        monto: checkoutCotizacion.precio,
-        metodo: 'Tarjeta',
-        tarjetaUltimos4: paymentResult.numero.slice(-4),
-        estado: 'Pagado'
-      });
-
-      // 2. Update quote status
-      updateCotizacion(checkoutCotizacion.id, { estado: 'Pagada' });
-
-      // 3. UI Updates
-      setCheckoutCotizacion(null);
-      addToast('¡Pago procesado exitosamente!', 'success');
-      loadData();
-      
-      // 4. Show receipt
-      setReceiptPago(nuevoPago);
-      setActiveTab('historial');
-      
+      nuevoPago = await pagarCotizacion(checkoutCotizacion.id, user.id, paymentResult.numero.slice(-4));
     } catch (err) {
       addToast('Error al registrar el pago: ' + err.message, 'error');
+      throw err;
+    }
+    setCheckoutCotizacion(null);
+    setReceiptPago(nuevoPago);
+    setActiveTab('historial');
+    addToast('¡Pago procesado exitosamente!', 'success');
+    try {
+      await loadData();
+    } catch (err) {
+      addToast('No se pudo actualizar el historial: ' + err.message, 'error');
     }
   };
 

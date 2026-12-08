@@ -112,7 +112,8 @@ export async function updatePaciente(id, dataObj) {
 }
 
 export async function deletePaciente(id) {
-  await supabase.from('pacientes').delete().eq('id', id);
+  const { error } = await supabase.from('pacientes').delete().eq('id', id);
+  if (error) throw new Error(error.message);
 }
 
 export async function changePassword(id, currentPass, newPass) {
@@ -175,7 +176,8 @@ export async function updatePlantilla(id, dataObj) {
 }
 
 export async function deletePlantilla(id) {
-  await supabase.from('plantillas').delete().eq('id', id);
+  const { error } = await supabase.from('plantillas').delete().eq('id', id);
+  if (error) throw new Error(error.message);
 }
 
 /* ============================================================
@@ -201,28 +203,14 @@ export async function getPlanActivo(pacienteId) {
 }
 
 export async function createPlan(dataObj) {
-  // Deactivate previous active plans for this patient
-  await supabase.from('planes').update({ estado: 'Completado' }).eq('pacienteId', dataObj.pacienteId).eq('estado', 'Activo');
-
-  const nuevo = {
-    pacienteId: dataObj.pacienteId,
-    nombre: dataObj.nombre || 'Plan Personalizado',
-    plantillaId: dataObj.plantillaId || null,
-    estado: 'Activo',
-    fechaFin: dataObj.fechaFin || null,
-    semana: dataObj.semana || {},
-  };
-
-  const { data, error } = await supabase.from('planes').insert([nuevo]).select().single();
+  const { data, error } = await supabase.rpc('asignar_plan', {
+    p_paciente_id: dataObj.pacienteId,
+    p_nombre: dataObj.nombre || 'Plan Personalizado',
+    p_plantilla_id: dataObj.plantillaId || null,
+    p_fecha_fin: dataObj.fechaFin || null,
+    p_semana: dataObj.semana || {},
+  }).single();
   if (error) throw new Error(error.message);
-
-  // Add notification
-  await addNotification({
-    tipo: 'plan_asignado',
-    mensaje: `Se ha asignado el plan "${nuevo.nombre}".`,
-    pacienteId: dataObj.pacienteId,
-  });
-
   return data;
 }
 
@@ -243,23 +231,14 @@ export async function getCotizacionesByPaciente(pacienteId) {
 }
 
 export async function createCotizacion(dataObj) {
-  const nueva = {
-    pacienteId: dataObj.pacienteId,
-    plantillaId: dataObj.plantillaId,
-    planNombre: dataObj.planNombre || '',
-    precio: toNumber(dataObj.precio),
-    fechaExpiracion: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(), // 7 days
-    estado: 'Pendiente',
-  };
-  const { data, error } = await supabase.from('cotizaciones').insert([nueva]).select().single();
+  const { data, error } = await supabase.rpc('solicitar_cotizacion', {
+    p_paciente_id: dataObj.pacienteId,
+    p_plantilla_id: dataObj.plantillaId,
+    p_plan_nombre: dataObj.planNombre || '',
+    p_precio: toNumber(dataObj.precio),
+    p_fecha_expiracion: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+  }).single();
   if (error) throw new Error(error.message);
-
-  await addNotification({
-    tipo: 'cotizacion_creada',
-    mensaje: `Nueva cotización para el plan "${nueva.planNombre}" por $${nueva.precio.toFixed(2)}.`,
-    pacienteId: dataObj.pacienteId,
-  });
-
   return data;
 }
 
@@ -278,12 +257,14 @@ export async function updateCotizacion(id, dataObj) {
 }
 
 export async function checkExpiredCotizaciones() {
-  const { data } = await supabase.from('cotizaciones').select('id, fechaExpiracion').eq('estado', 'Pendiente');
+  const { data, error } = await supabase.from('cotizaciones').select('id, fechaExpiracion').eq('estado', 'Pendiente');
+  if (error) throw new Error(error.message);
   if (data) {
     const now = new Date();
     const expiredIds = data.filter(c => new Date(c.fechaExpiracion) < now).map(c => c.id);
     if (expiredIds.length > 0) {
-      await supabase.from('cotizaciones').update({ estado: 'Expirada' }).in('id', expiredIds);
+      const { error: updateError } = await supabase.from('cotizaciones').update({ estado: 'Expirada' }).eq('estado', 'Pendiente').in('id', expiredIds);
+      if (updateError) throw new Error(updateError.message);
     }
   }
 }
@@ -318,6 +299,18 @@ export async function createPago(dataObj) {
   const { data, error } = await supabase.from('pagos').insert([nuevo]).select().single();
   if (error) throw new Error(error.message);
   return data;
+}
+
+export async function pagarCotizacion(cotizacionId, pacienteId, tarjetaUltimos4) {
+  const { data, error } = await supabase.rpc('registrar_pago_cotizacion', {
+    p_cotizacion_id: cotizacionId,
+    p_paciente_id: pacienteId,
+    p_tarjeta_ultimos4: tarjetaUltimos4,
+    p_referencia: generateTransactionRef(),
+  });
+  if (error) throw new Error(error.message);
+  if (!data?.length) throw new Error('Esta cotización ha expirado y no se puede pagar.');
+  return data[0];
 }
 
 export async function updatePago(id, dataObj) {
@@ -388,13 +381,16 @@ export async function getCumplimiento(pacienteId) {
 }
 
 export async function setCumplimiento(pacienteId, dia, comidaId, completado) {
-  const { data: existing } = await supabase.from('cumplimiento').select('id').eq('pacienteId', pacienteId).eq('dia', dia).eq('comidaId', comidaId).single();
+  const { data: existing, error: readError } = await supabase.from('cumplimiento').select('id').eq('pacienteId', pacienteId).eq('dia', dia).eq('comidaId', comidaId).maybeSingle();
+  if (readError) throw new Error(readError.message);
   
+  let result;
   if (existing) {
-    await supabase.from('cumplimiento').update({ completado }).eq('id', existing.id);
+    result = await supabase.from('cumplimiento').update({ completado }).eq('id', existing.id);
   } else {
-    await supabase.from('cumplimiento').insert([{ pacienteId, dia, comidaId, completado }]);
+    result = await supabase.from('cumplimiento').insert([{ pacienteId, dia, comidaId, completado }]);
   }
+  if (result.error) throw new Error(result.error.message);
 }
 
 export async function getCumplimientoDiario(pacienteId, dia) {

@@ -21,19 +21,37 @@ export default function Dashboard() {
   const [quotesCount, setQuotesCount] = useState(0);
   const [chartData, setChartData] = useState([]);
 
+  /* agregado para la prueba 1 */
   useEffect(() => {
-    const plan = getPlanActivo(user.id);
-    setPlanActivo(plan);
-    setCumplimiento(getCumplimientoSemanal(user.id));
-    setQuotesCount(getCotizacionesByPaciente(user.id).filter(c => c.estado === 'Pendiente').length);
-    
-    const historial = getPesoHistorial(user.id);
-    const data = historial.map(h => ({
-      fecha: new Date(h.fecha).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
-      peso: h.peso
-    }));
-    setChartData(data);
-  }, [user.id]);
+    const cargarDashboard = async () => {
+      const [plan, cumplimientoData, cotizaciones, historial] =
+        await Promise.all([
+          getPlanActivo(user.id),
+          getCumplimientoSemanal(user.id),
+          getCotizacionesByPaciente(user.id),
+          getPesoHistorial(user.id)
+        ]);
+
+      setPlanActivo(plan);
+      setCumplimiento(cumplimientoData);
+
+      setQuotesCount(
+        cotizaciones.filter(c => c.estado === 'Pendiente').length
+      );
+
+      const data = historial.map(h => ({
+        fecha: new Date(h.fecha).toLocaleDateString(undefined, {
+          month: 'short',
+          day: 'numeric'
+        }),
+        peso: h.peso
+      }));
+
+      setChartData(data);
+    };
+
+    cargarDashboard();
+    }, [user.id]);
 
   return (
     <div className="dashboard-layout">

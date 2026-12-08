@@ -26,8 +26,14 @@ export default function Asignar() {
   const [semana, setSemana] = useState({});
 
   useEffect(() => {
-    setPacientes(getPacientes().filter(p => p.estado === 'Activo'));
-    setPlantillas(getPlantillas());
+    let mounted = true;
+    async function loadData() {
+      const [patients, templates] = await Promise.all([getPacientes(), getPlantillas()]);
+      if (!mounted) return;
+      setPacientes(patients.filter(p => p.estado === 'Activo'));
+      setPlantillas(templates);
+    }
+    loadData();
 
     // Init empty week
     const initWeek = {};
@@ -35,6 +41,7 @@ export default function Asignar() {
       initWeek[d] = { desayuno: '', media: '', almuerzo: '', merienda: '', cena: '' };
     });
     setSemana(initWeek);
+    return () => { mounted = false; };
   }, []);
 
   const handleMealChange = (dia, comida, value) => {
@@ -59,7 +66,7 @@ export default function Asignar() {
     addToast('Plantilla aplicada. Macros y nombre actualizados.', 'info');
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!selectedPacienteId) {
       addToast('Debes seleccionar un paciente.', 'error');
       return;
@@ -77,7 +84,7 @@ export default function Asignar() {
     }
 
     try {
-      createPlan({
+      await createPlan({
         pacienteId: selectedPacienteId,
         nombre: planNombre,
         plantillaId: selectedPlantillaId || null,

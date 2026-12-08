@@ -18,15 +18,18 @@ export default function CatalogoPaciente() {
   const [plantillas, setPlantillas] = useState([]);
   const [selectedPlan, setSelectedPlan] = useState(null);
   const [filter, setFilter] = useState('todos');
+  const [solicitando, setSolicitando] = useState(false);
 
   useEffect(() => {
-    const all = getPlantillas().filter(p => p.estado === 'activo');
-    setPlantillas(all);
-
-    if (stateSelectedId) {
-      const p = all.find(x => x.id === stateSelectedId);
-      if (p) setSelectedPlan(p);
+    let mounted = true;
+    async function load() {
+      const all = (await getPlantillas()).filter(p => p.estado === 'activo');
+      if (!mounted) return;
+      setPlantillas(all);
+      if (stateSelectedId) setSelectedPlan(all.find(p => p.id === stateSelectedId) || null);
     }
+    load();
+    return () => { mounted = false; };
   }, [stateSelectedId]);
 
   const filteredPlans = plantillas.filter(p => {
@@ -34,9 +37,11 @@ export default function CatalogoPaciente() {
     return p.objetivo === filter;
   });
 
-  const handleSolicitar = (plan) => {
+  const handleSolicitar = async (plan) => {
+    if (solicitando) return;
+    setSolicitando(true);
     try {
-      createCotizacion({
+      await createCotizacion({
         pacienteId: user.id,
         plantillaId: plan.id,
         planNombre: plan.nombre,
@@ -46,6 +51,8 @@ export default function CatalogoPaciente() {
       navigate('/paciente/pagos');
     } catch (err) {
       addToast(err.message, 'error');
+    } finally {
+      setSolicitando(false);
     }
   };
 

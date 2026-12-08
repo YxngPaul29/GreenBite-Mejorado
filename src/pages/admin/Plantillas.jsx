@@ -23,8 +23,8 @@ export default function Plantillas() {
   };
   const [formData, setFormData] = useState(initialForm);
 
-  const loadData = () => {
-    setPlantillas(getPlantillas());
+  const loadData = async () => {
+    setPlantillas(await getPlantillas());
   };
 
   useEffect(() => { loadData(); }, []);
@@ -45,7 +45,7 @@ export default function Plantillas() {
     setIsModalOpen(true);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     
     // Macro validation
@@ -57,25 +57,29 @@ export default function Plantillas() {
 
     try {
       if (editingId) {
-        updatePlantilla(editingId, formData);
+        await updatePlantilla(editingId, formData);
         addToast('Plantilla actualizada.', 'success');
       } else {
-        createPlantilla(formData);
+        await createPlantilla(formData);
         addToast('Plantilla creada exitosamente.', 'success');
       }
       setIsModalOpen(false);
-      loadData();
+      await loadData();
     } catch (err) {
       addToast(err.message, 'error');
     }
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!deletingId) return;
-    deletePlantilla(deletingId);
-    addToast('Plantilla eliminada.', 'success');
-    setDeletingId(null);
-    loadData();
+    try {
+      await deletePlantilla(deletingId);
+      addToast('Plantilla eliminada.', 'success');
+      setDeletingId(null);
+      await loadData();
+    } catch (err) {
+      addToast(err.message, 'error');
+    }
   };
 
   return (
